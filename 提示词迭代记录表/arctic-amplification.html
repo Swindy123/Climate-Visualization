@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>北极放大效应 | 气候数据可视化</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8f9fa;
+      color: #1a1a1a;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 48px 24px;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 48px;
+    }
+
+    .header h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      color: #0a0a0a;
+    }
+
+    .header p {
+      font-size: 1.125rem;
+      color: #6b7280;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 32px;
+    }
+
+    @media (max-width: 1024px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Card */
+    .card {
+      background: white;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      padding: 24px;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.arctic { background-color: #b91c1c; }
+    .legend-dot.equator { background-color: #f59e0b; }
+    .legend-dot.antarctic { background-color: #3b82f6; }
+
+    .legend-label {
+      color: #374151;
+      font-weight: 500;
+    }
+
+    .legend-region {
+      color: #9ca3af;
+      font-size: 0.75rem;
+    }
+
+    /* Chart Container */
+    .chart-container {
+      position: relative;
+      height: 400px;
+      margin-bottom: 32px;
+    }
+
+    /* Slider */
+    .slider-section {
+      padding-top: 24px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .slider-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .slider-value {
+      font-size: 0.875rem;
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider-container {
+      position: relative;
+      height: 8px;
+      margin: 24px 0;
+    }
+
+    .slider-track {
+      position: absolute;
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 4px;
+    }
+
+    .slider-range {
+      position: absolute;
+      height: 8px;
+      background: #1a1a1a;
+      border-radius: 4px;
+    }
+
+    .slider-thumb {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border: 2px solid #1a1a1a;
+      border-radius: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      transition: box-shadow 0.15s;
+    }
+
+    .slider-thumb:hover {
+      box-shadow: 0 0 0 4px rgba(26, 26, 26, 0.1);
+    }
+
+    .slider-thumb:active {
+      cursor: grabbing;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 8px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Insight Panel */
+    .insight-panel {
+      background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+      border: 1px solid #fecaca;
+    }
+
+    .insight-icon {
+      width: 40px;
+      height: 40px;
+      background: #b91c1c;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .insight-icon svg {
+      width: 20px;
+      height: 20px;
+      color: white;
+    }
+
+    .insight-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #b91c1c;
+      margin-bottom: 8px;
+    }
+
+    .insight-text {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #7f1d1d;
+      line-height: 1.5;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .stat-value.arctic { color: #b91c1c; }
+    .stat-value.global { color: #6b7280; }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: #9ca3af;
+    }
+
+    /* Info Panel */
+    .info-panel {
+      background: #f9fafb;
+    }
+
+    .info-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 12px;
+    }
+
+    .info-list {
+      list-style: none;
+    }
+
+    .info-list li {
+      font-size: 0.8125rem;
+      color: #6b7280;
+      padding-left: 16px;
+      position: relative;
+      margin-bottom: 8px;
+    }
+
+    .info-list li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 4px;
+      height: 4px;
+      background: #d1d5db;
+      border-radius: 50%;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 0.875rem;
+      color: #9ca3af;
+    }
+
+    /* Tooltip */
+    .chart-tooltip {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      font-size: 0.875rem;
+    }
+
+    .tooltip-year {
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1a1a1a;
+    }
+
+    .tooltip-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <h1>北极放大效应</h1>
+      <p>全球区域温度异常变化趋势 (1950-2026)</p>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-grid">
+      <!-- Chart Section -->
+      <div class="card">
+        <!-- Legend -->
+        <div class="legend">
+          <div class="legend-item">
+            <span class="legend-dot arctic"></span>
+            <span class="legend-label">北极</span>
+            <span class="legend-region">64°N - 90°N</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot equator"></span>
+            <span class="legend-label">赤道</span>
+            <span class="legend-region">24°S - 24°N</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot antarctic"></span>
+            <span class="legend-label">南极</span>
+            <span class="legend-region">90°S - 64°S</span>
+          </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-container">
+          <canvas id="climateChart"></canvas>
+        </div>
+
+        <!-- Year Range Slider -->
+        <div class="slider-section">
+          <div class="slider-header">
+            <span class="slider-title">年份范围</span>
+            <span class="slider-value" id="rangeDisplay">1970 - 2026</span>
+          </div>
+          <div class="slider-container">
+            <div class="slider-track"></div>
+            <div class="slider-range" id="sliderRange"></div>
+            <div class="slider-thumb" id="thumbMin" data-type="min"></div>
+            <div class="slider-thumb" id="thumbMax" data-type="max"></div>
+          </div>
+          <div class="slider-labels">
+            <span>1950</span>
+            <span>2026</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <!-- Insight Panel -->
+        <div class="card insight-panel">
+          <div class="insight-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </div>
+          <div class="insight-label">关键发现</div>
+          <p class="insight-text">
+            自 1980 年以来，北极的变暖速度几乎是全球其他地区的 <strong>4 倍</strong>。
+          </p>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value arctic">+3.8°C</div>
+            <div class="stat-label">北极升温</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value global">+1.1°C</div>
+            <div class="stat-label">全球平均</div>
+          </div>
+        </div>
+
+        <!-- Info Panel -->
+        <div class="card info-panel">
+          <h3 class="info-title">数据说明</h3>
+          <ul class="info-list">
+            <li>温度异常值相对于 1951-1980 基准期</li>
+            <li>数据来源：模拟数据（演示用途）</li>
+            <li>单位：摄氏度 (°C)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      北极放大效应气候可视化 · 基于模拟数据
+    </footer>
+  </div>
+
+  <script>
+    // ========================================
+    // 模拟数据生成
+    // ========================================
+    function generateClimateData() {
+      const data = [];
+      const startYear = 1950;
+      const endYear = 2026;
+      
+      for (let year = startYear; year <= endYear; year++) {
+        const progress = (year - startYear) / (endYear - startYear);
+        const accelerationFactor = Math.pow(progress, 1.5);
+        
+        // 北极：变暖最快
+        const arctic = -0.2 + accelerationFactor * 4.2 + (Math.random() - 0.5) * 0.3;
+        // 赤道：变暖较慢
+        const equator = -0.1 + accelerationFactor * 1.2 + (Math.random() - 0.5) * 0.15;
+        // 南极：变暖中等
+        const antarctic = -0.15 + accelerationFactor * 1.8 + (Math.random() - 0.5) * 0.25;
+        
+        data.push({
+          year,
+          arctic: Math.round(arctic * 100) / 100,
+          equator: Math.round(equator * 100) / 100,
+          antarctic: Math.round(antarctic * 100) / 100
+        });
+      }
+      return data;
+    }
+
+    const allData = generateClimateData();
+    let minYear = 1970;
+    let maxYear = 2026;
+
+    // ========================================
+    // 图表初始化
+    // ========================================
+    const ctx = document.getElementById('climateChart').getContext('2d');
+    
+    const chartConfig = {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: '北极 (64°N - 90°N)',
+            data: [],
+            borderColor: '#b91c1c',
+            backgroundColor: 'rgba(185, 28, 28, 0.1)',
+            borderWidth: 2.5,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6,
+            pointHoverBackgroundColor: '#b91c1c',
+            pointHoverBorderColor: 'white',
+            pointHoverBorderWidth: 2
+          },
+          {
+            label: '赤道 (24°S - 24°N)',
+            data: [],
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+            borderWidth: 2.5,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6,
+            pointHoverBackgroundColor: '#f59e0b',
+            pointHoverBorderColor: 'white',
+            pointHoverBorderWidth: 2
+          },
+          {
+            label: '南极 (90°S - 64°S)',
+            data: [],
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            borderWidth: 2.5,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6,
+            pointHoverBackgroundColor: '#3b82f6',
+            pointHoverBorderColor: 'white',
+            pointHoverBorderWidth: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            backgroundColor: 'white',
+            titleColor: '#1a1a1a',
+            bodyColor: '#6b7280',
+            borderColor: '#e5e7eb',
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 8,
+            titleFont: {
+              size: 14,
+              weight: '600'
+            },
+            bodyFont: {
+              size: 13
+            },
+            callbacks: {
+              title: function(items) {
+                return items[0].label + ' 年';
+              },
+              label: function(context) {
+                const value = context.parsed.y;
+                const sign = value >= 0 ? '+' : '';
+                return ` ${context.dataset.label}: ${sign}${value.toFixed(2)}°C`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: {
+              color: '#e5e7eb',
+              drawBorder: false
+            },
+            ticks: {
+              color: '#9ca3af',
+              font: {
+                size: 11
+              },
+              maxTicksLimit: 10
+            }
+          },
+          y: {
+            grid: {
+              color: '#e5e7eb',
+              drawBorder: false
+            },
+            ticks: {
+              color: '#9ca3af',
+              font: {
+                size: 11
+              },
+              callback: function(value) {
+                const sign = value >= 0 ? '+' : '';
+                return sign + value + '°C';
+              }
+            },
+            suggestedMin: -1,
+            suggestedMax: 5
+          }
+        }
+      }
+    };
+
+    const chart = new Chart(ctx, chartConfig);
+
+    function updateChart() {
+      const filteredData = allData.filter(d => d.year >= minYear && d.year <= maxYear);
+      
+      chart.data.labels = filteredData.map(d => d.year);
+      chart.data.datasets[0].data = filteredData.map(d => d.arctic);
+      chart.data.datasets[1].data = filteredData.map(d => d.equator);
+      chart.data.datasets[2].data = filteredData.map(d => d.antarctic);
+      
+      chart.update('none');
+    }
+
+    updateChart();
+
+    // ========================================
+    // 双滑块逻辑
+    // ========================================
+    const sliderContainer = document.querySelector('.slider-container');
+    const sliderRange = document.getElementById('sliderRange');
+    const thumbMin = document.getElementById('thumbMin');
+    const thumbMax = document.getElementById('thumbMax');
+    const rangeDisplay = document.getElementById('rangeDisplay');
+
+    const MIN_YEAR = 1950;
+    const MAX_YEAR = 2026;
+    const RANGE = MAX_YEAR - MIN_YEAR;
+
+    function yearToPercent(year) {
+      return ((year - MIN_YEAR) / RANGE) * 100;
+    }
+
+    function percentToYear(percent) {
+      return Math.round(MIN_YEAR + (percent / 100) * RANGE);
+    }
+
+    function updateSliderUI() {
+      const minPercent = yearToPercent(minYear);
+      const maxPercent = yearToPercent(maxYear);
+      
+      thumbMin.style.left = minPercent + '%';
+      thumbMax.style.left = maxPercent + '%';
+      sliderRange.style.left = minPercent + '%';
+      sliderRange.style.width = (maxPercent - minPercent) + '%';
+      rangeDisplay.textContent = minYear + ' - ' + maxYear;
+    }
+
+    updateSliderUI();
+
+    let activeThumb = null;
+
+    function handleMouseDown(e) {
+      activeThumb = e.target;
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    function handleMouseMove(e) {
+      if (!activeThumb) return;
+      
+      const rect = sliderContainer.getBoundingClientRect();
+      let percent = ((e.clientX - rect.left) / rect.width) * 100;
+      percent = Math.max(0, Math.min(100, percent));
+      
+      const year = percentToYear(percent);
+      
+      if (activeThumb.dataset.type === 'min') {
+        minYear = Math.min(year, maxYear - 5);
+      } else {
+        maxYear = Math.max(year, minYear + 5);
+      }
+      
+      updateSliderUI();
+      updateChart();
+    }
+
+    function handleMouseUp() {
+      activeThumb = null;
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    }
+
+    thumbMin.addEventListener('mousedown', handleMouseDown);
+    thumbMax.addEventListener('mousedown', handleMouseDown);
+
+    // Touch support
+    function handleTouchStart(e) {
+      activeThumb = e.target;
+      document.addEventListener('touchmove', handleTouchMove);
+      document.addEventListener('touchend', handleTouchEnd);
+    }
+
+    function handleTouchMove(e) {
+      if (!activeThumb) return;
+      e.preventDefault();
+      
+      const touch = e.touches[0];
+      const rect = sliderContainer.getBoundingClientRect();
+      let percent = ((touch.clientX - rect.left) / rect.width) * 100;
+      percent = Math.max(0, Math.min(100, percent));
+      
+      const year = percentToYear(percent);
+      
+      if (activeThumb.dataset.type === 'min') {
+        minYear = Math.min(year, maxYear - 5);
+      } else {
+        maxYear = Math.max(year, minYear + 5);
+      }
+      
+      updateSliderUI();
+      updateChart();
+    }
+
+    function handleTouchEnd() {
+      activeThumb = null;
+      document.removeEventListener('touchmove', handleTouchMove);
+      document.removeEventListener('touchend', handleTouchEnd);
+    }
+
+    thumbMin.addEventListener('touchstart', handleTouchStart);
+    thumbMax.addEventListener('touchstart', handleTouchStart);
+  </script>
+</body>
+</html>

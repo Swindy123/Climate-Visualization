@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全球纬度带升温热力图 | 1880-2024</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+      color: #f1f5f9;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 1rem;
+    }
+
+    .main-content {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .earth-sidebar {
+      width: 80px;
+      flex-shrink: 0;
+    }
+
+    .earth-container {
+      position: sticky;
+      top: 24px;
+    }
+
+    .earth-label {
+      font-size: 12px;
+      color: #64748b;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .earth-svg {
+      width: 80px;
+      height: 160px;
+    }
+
+    .chart-container {
+      flex: 1;
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #3b82f6;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #2563eb;
+    }
+
+    .btn-secondary {
+      background: #475569;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #64748b;
+    }
+
+    .year-display {
+      font-size: 14px;
+      color: #94a3b8;
+    }
+
+    .year-display span {
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .speed-control label {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .speed-slider {
+      width: 100px;
+      accent-color: #3b82f6;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      margin-bottom: 16px;
+    }
+
+    #heatmapCanvas {
+      width: 100%;
+      border-radius: 8px;
+      cursor: crosshair;
+    }
+
+    .year-line {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.8);
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+
+    .tooltip {
+      position: absolute;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      pointer-events: none;
+      z-index: 100;
+      min-width: 180px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    .tooltip-year {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-zone {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+
+    .tooltip-temp {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tooltip-temp-value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .tooltip-temp-label {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .legend-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .legend-label {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .legend-bar {
+      width: 300px;
+      height: 16px;
+      border-radius: 4px;
+      background: linear-gradient(to right, #1e3a8a, #3b82f6, #93c5fd, #ffffff, #fca5a5, #ef4444, #7f1d1d);
+    }
+
+    .legend-ticks {
+      display: flex;
+      justify-content: space-between;
+      width: 300px;
+      margin-top: 4px;
+    }
+
+    .legend-tick {
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    .insight-panel {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    .insight-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .insight-header h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .insight-card {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .insight-card-label {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
+    .insight-card-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+
+    .insight-card-sub {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    .insight-card.global .insight-card-value {
+      color: #fbbf24;
+    }
+
+    .insight-card.arctic .insight-card-value {
+      color: #ef4444;
+    }
+
+    .insight-card.tropical .insight-card-value {
+      color: #f97316;
+    }
+
+    .insight-card.antarctic .insight-card-value {
+      color: #3b82f6;
+    }
+
+    .observations {
+      border-top: 1px solid #334155;
+      padding-top: 20px;
+    }
+
+    .observations h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+
+    .observations ul {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 8px;
+    }
+
+    .observations li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .observations li::before {
+      content: "•";
+      color: #3b82f6;
+      font-weight: bold;
+    }
+
+    .y-axis-labels {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 11px;
+      color: #64748b;
+      pointer-events: none;
+    }
+
+    .x-axis-labels {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 60px 0 60px;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        flex-direction: column;
+      }
+
+      .earth-sidebar {
+        display: none;
+      }
+
+      .insight-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .controls {
+        flex-wrap: wrap;
+      }
+
+      .speed-control {
+        margin-left: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>1880-2024 全球纬度带升温热力图</h1>
+      <p class="subtitle">北极的"燃烧" — 揭示全球变暖的纬度差异</p>
+    </header>
+
+    <div class="main-content">
+      <div class="earth-sidebar">
+        <div class="earth-container">
+          <div class="earth-label">纬度带</div>
+          <svg class="earth-svg" viewBox="0 0 80 160" id="earthSvg">
+            <defs>
+              <linearGradient id="earthGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" style="stop-color:#e0f2fe"/>
+                <stop offset="15%" style="stop-color:#bae6fd"/>
+                <stop offset="35%" style="stop-color:#7dd3fc"/>
+                <stop offset="50%" style="stop-color:#38bdf8"/>
+                <stop offset="65%" style="stop-color:#7dd3fc"/>
+                <stop offset="85%" style="stop-color:#bae6fd"/>
+                <stop offset="100%" style="stop-color:#e0f2fe"/>
+              </linearGradient>
+            </defs>
+            <ellipse cx="40" cy="80" rx="35" ry="75" fill="url(#earthGradient)" stroke="#475569" stroke-width="1"/>
+            <!-- 纬度线 -->
+            <line x1="5" y1="20" x2="75" y2="20" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <line x1="5" y1="40" x2="75" y2="40" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <line x1="5" y1="60" x2="75" y2="60" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <line x1="5" y1="80" x2="75" y2="80" stroke="#475569" stroke-width="1"/>
+            <line x1="5" y1="100" x2="75" y2="100" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <line x1="5" y1="120" x2="75" y2="120" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <line x1="5" y1="140" x2="75" y2="140" stroke="#475569" stroke-width="0.5" stroke-dasharray="2"/>
+            <!-- 高亮区域 -->
+            <rect id="highlightRect" x="5" y="0" width="70" height="20" fill="rgba(59, 130, 246, 0.3)" rx="2" style="display: none;"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <div class="controls">
+          <button class="btn btn-primary" id="playBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="playIcon">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <span id="playText">播放</span>
+          </button>
+          <button class="btn btn-secondary" id="resetBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            重置
+          </button>
+          <div class="year-display">
+            当前年份: <span id="currentYear">1880</span>
+          </div>
+          <div class="speed-control">
+            <label>播放速度:</label>
+            <input type="range" class="speed-slider" id="speedSlider" min="50" max="500" value="150">
+          </div>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="heatmapCanvas" height="400"></canvas>
+          <div class="year-line" id="yearLine" style="display: none;"></div>
+          <div class="tooltip" id="tooltip">
+            <div class="tooltip-year" id="tooltipYear">2020</div>
+            <div class="tooltip-zone" id="tooltipZone">北极圈</div>
+            <div class="tooltip-temp">
+              <span class="tooltip-temp-value" id="tooltipValue">+2.5</span>
+              <span class="tooltip-temp-label">°C 温度异常</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="x-axis-labels">
+          <span>1880</span>
+          <span>1900</span>
+          <span>1920</span>
+          <span>1940</span>
+          <span>1960</span>
+          <span>1980</span>
+          <span>2000</span>
+          <span>2024</span>
+        </div>
+
+        <div class="legend-container">
+          <span class="legend-label">-3°C</span>
+          <div>
+            <div class="legend-bar"></div>
+            <div class="legend-ticks">
+              <span class="legend-tick">冷</span>
+              <span class="legend-tick">基准</span>
+              <span class="legend-tick">暖</span>
+            </div>
+          </div>
+          <span class="legend-label">+3°C</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight-panel">
+      <div class="insight-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 16v-4"/>
+          <path d="M12 8h.01"/>
+        </svg>
+        <h2>数据洞察 — <span id="insightYear">1880</span>年</h2>
+      </div>
+
+      <div class="insight-grid">
+        <div class="insight-card global">
+          <div class="insight-card-label">全球平均温度异常</div>
+          <div class="insight-card-value" id="globalTemp">-0.12°C</div>
+          <div class="insight-card-sub">相对于1951-1980基准期</div>
+        </div>
+        <div class="insight-card arctic">
+          <div class="insight-card-label">北极圈 (64°N-90°N)</div>
+          <div class="insight-card-value" id="arcticTemp">-0.35°C</div>
+          <div class="insight-card-sub">北极放大效应区</div>
+        </div>
+        <div class="insight-card tropical">
+          <div class="insight-card-label">热带地区 (24°S-24°N)</div>
+          <div class="insight-card-value" id="tropicalTemp">-0.08°C</div>
+          <div class="insight-card-sub">赤道稳定区</div>
+        </div>
+        <div class="insight-card antarctic">
+          <div class="insight-card-label">南极圈 (64°S-90°S)</div>
+          <div class="insight-card-value" id="antarcticTemp">-0.25°C</div>
+          <div class="insight-card-sub">南半球冰盖区</div>
+        </div>
+      </div>
+
+      <div class="observations">
+        <h3>关键观察</h3>
+        <ul>
+          <li>北极地区变暖最为剧烈，呈现深红色</li>
+          <li>赤道地区变暖相对温和</li>
+          <li id="observation3">1980年后变暖显著加速</li>
+          <li id="observation4">北极放大效应: 北极升温约为全球平均的 <span id="amplification">2.5</span> 倍</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 纬度带配置
+    const LATITUDE_ZONES = [
+      { id: 'arctic', name: '北极圈', range: '64°N - 90°N', factor: 1.8 },
+      { id: 'north-cold', name: '北寒带', range: '44°N - 64°N', factor: 1.4 },
+      { id: 'north-temp', name: '北温带', range: '24°N - 44°N', factor: 1.1 },
+      { id: 'north-trop', name: '北热带', range: '0° - 24°N', factor: 0.9 },
+      { id: 'south-trop', name: '南热带', range: '0° - 24°S', factor: 0.85 },
+      { id: 'south-temp', name: '南温带', range: '24°S - 44°S', factor: 0.95 },
+      { id: 'south-cold', name: '南大洋', range: '44°S - 64°S', factor: 1.0 },
+      { id: 'antarctic', name: '南极圈', range: '64°S - 90°S', factor: 0.7 }
+    ];
+
+    const START_YEAR = 1880;
+    const END_YEAR = 2024;
+
+    // 生成模拟数据
+    function generateData() {
+      const data = [];
+      for (let year = START_YEAR; year <= END_YEAR; year++) {
+        const yearData = { year, zones: {} };
+        const baseAnomaly = getBaseAnomaly(year);
+        
+        LATITUDE_ZONES.forEach(zone => {
+          const noise = (Math.random() - 0.5) * 0.3;
+          const elNino = Math.sin((year - 1880) * 0.3) * 0.15;
+          yearData.zones[zone.id] = baseAnomaly * zone.factor + noise + elNino;
+        });
+        
+        data.push(yearData);
+      }
+      return data;
+    }
+
+    function getBaseAnomaly(year) {
+      if (year < 1910) return -0.3 + (year - 1880) * 0.005;
+      if (year < 1945) return -0.15 + (year - 1910) * 0.008;
+      if (year < 1975) return 0.05 + (year - 1945) * 0.002;
+      return 0.1 + Math.pow((year - 1975) / 50, 1.8) * 1.5;
+    }
+
+    // 温度转颜色
+    function tempToColor(temp) {
+      const normalized = Math.max(-3, Math.min(3, temp)) / 3;
+      
+      if (normalized < 0) {
+        const t = normalized + 1;
+        return interpolateColor([30, 58, 138], [255, 255, 255], t);
+      } else {
+        return interpolateColor([255, 255, 255], [127, 29, 29], normalized);
+      }
+    }
+
+    function interpolateColor(c1, c2, t) {
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // 主程序
+    const climateData = generateData();
+    const canvas = document.getElementById('heatmapCanvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('tooltip');
+    const yearLine = document.getElementById('yearLine');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const speedSlider = document.getElementById('speedSlider');
+    const highlightRect = document.getElementById('highlightRect');
+
+    let isPlaying = false;
+    let currentYearIndex = 0;
+    let animationId = null;
+    let selectedYear = START_YEAR;
+
+    // 设置Canvas尺寸
+    function resizeCanvas() {
+      const container = canvas.parentElement;
+      canvas.width = container.clientWidth;
+      canvas.height = 400;
+      drawHeatmap();
+    }
+
+    // 绘制热力图
+    function drawHeatmap() {
+      const cellWidth = canvas.width / (END_YEAR - START_YEAR + 1);
+      const cellHeight = canvas.height / LATITUDE_ZONES.length;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      climateData.forEach((yearData, yearIndex) => {
+        LATITUDE_ZONES.forEach((zone, zoneIndex) => {
+          const temp = yearData.zones[zone.id];
+          ctx.fillStyle = tempToColor(temp);
+          ctx.fillRect(
+            yearIndex * cellWidth,
+            zoneIndex * cellHeight,
+            cellWidth + 1,
+            cellHeight + 1
+          );
+        });
+      });
+    }
+
+    // 鼠标交互
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const cellWidth = canvas.width / (END_YEAR - START_YEAR + 1);
+      const cellHeight = canvas.height / LATITUDE_ZONES.length;
+
+      const yearIndex = Math.floor(x / cellWidth);
+      const zoneIndex = Math.floor(y / cellHeight);
+
+      if (yearIndex >= 0 && yearIndex < climateData.length && zoneIndex >= 0 && zoneIndex < LATITUDE_ZONES.length) {
+        const yearData = climateData[yearIndex];
+        const zone = LATITUDE_ZONES[zoneIndex];
+        const temp = yearData.zones[zone.id];
+
+        document.getElementById('tooltipYear').textContent = yearData.year;
+        document.getElementById('tooltipZone').textContent = `${zone.name} (${zone.range})`;
+        document.getElementById('tooltipValue').textContent = (temp >= 0 ? '+' : '') + temp.toFixed(2);
+        document.getElementById('tooltipValue').style.color = temp >= 0 ? '#ef4444' : '#3b82f6';
+
+        tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
+        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+        tooltip.classList.add('visible');
+
+        // 更新地球高亮
+        highlightRect.style.display = 'block';
+        highlightRect.setAttribute('y', zoneIndex * 20);
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      tooltip.classList.remove('visible');
+      highlightRect.style.display = 'none';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const cellWidth = canvas.width / (END_YEAR - START_YEAR + 1);
+      const yearIndex = Math.floor(x / cellWidth);
+
+      if (yearIndex >= 0 && yearIndex < climateData.length) {
+        selectedYear = climateData[yearIndex].year;
+        currentYearIndex = yearIndex;
+        updateInsightPanel(selectedYear);
+        updateYearLine();
+      }
+    });
+
+    // 播放控制
+    playBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('playIcon').innerHTML = isPlaying 
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+      document.getElementById('playText').textContent = isPlaying ? '暂停' : '播放';
+
+      if (isPlaying) {
+        startAnimation();
+      } else {
+        stopAnimation();
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      isPlaying = false;
+      currentYearIndex = 0;
+      selectedYear = START_YEAR;
+      document.getElementById('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+      document.getElementById('playText').textContent = '播放';
+      stopAnimation();
+      updateInsightPanel(START_YEAR);
+      updateYearLine();
+    });
+
+    function startAnimation() {
+      const speed = 550 - speedSlider.value;
+      
+      function animate() {
+        if (!isPlaying) return;
+        
+        currentYearIndex++;
+        if (currentYearIndex >= climateData.length) {
+          currentYearIndex = 0;
+        }
+        
+        selectedYear = climateData[currentYearIndex].year;
+        updateInsightPanel(selectedYear);
+        updateYearLine();
+        
+        animationId = setTimeout(animate, speed);
+      }
+      
+      animate();
+    }
+
+    function stopAnimation() {
+      if (animationId) {
+        clearTimeout(animationId);
+        animationId = null;
+      }
+    }
+
+    function updateYearLine() {
+      const cellWidth = canvas.width / (END_YEAR - START_YEAR + 1);
+      yearLine.style.display = 'block';
+      yearLine.style.left = (currentYearIndex * cellWidth + cellWidth / 2) + 'px';
+      yearLine.style.height = canvas.height + 'px';
+      document.getElementById('currentYear').textContent = selectedYear;
+    }
+
+    // 更新洞察面板
+    function updateInsightPanel(year) {
+      const yearData = climateData.find(d => d.year === year);
+      if (!yearData) return;
+
+      document.getElementById('insightYear').textContent = year;
+
+      // 计算各区域平均值
+      const zones = yearData.zones;
+      const globalAvg = Object.values(zones).reduce((a, b) => a + b, 0) / Object.values(zones).length;
+      const arcticAvg = (zones['arctic'] + zones['north-cold']) / 2;
+      const tropicalAvg = (zones['north-trop'] + zones['south-trop']) / 2;
+      const antarcticAvg = (zones['antarctic'] + zones['south-cold']) / 2;
+
+      document.getElementById('globalTemp').textContent = (globalAvg >= 0 ? '+' : '') + globalAvg.toFixed(2) + '°C';
+      document.getElementById('arcticTemp').textContent = (arcticAvg >= 0 ? '+' : '') + arcticAvg.toFixed(2) + '°C';
+      document.getElementById('tropicalTemp').textContent = (tropicalAvg >= 0 ? '+' : '') + tropicalAvg.toFixed(2) + '°C';
+      document.getElementById('antarcticTemp').textContent = (antarcticAvg >= 0 ? '+' : '') + antarcticAvg.toFixed(2) + '°C';
+
+      // 计算北极放大效应
+      if (globalAvg !== 0) {
+        const amplification = Math.abs(arcticAvg / globalAvg);
+        document.getElementById('amplification').textContent = amplification.toFixed(1);
+      }
+    }
+
+    // 初始化
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    updateInsightPanel(START_YEAR);
+    updateYearLine();
+  </script>
+</body>
+</html>
